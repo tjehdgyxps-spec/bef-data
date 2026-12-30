@@ -702,7 +702,7 @@ const SB={url:'https://vadkogdmnecwdrfskyhj.supabase.co',key:'sb_publishable_cwv
 const HOSTED=!window.claude&&/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname);
 const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 const APPBACK='kr.bef.babyproject://login',WEBHOME='https://dlnet.kr/bef-data/app/';
-let sb=null,sbUser=null,AU={open:false,email:'',pw:'',msg:'',busy:false},rT=null;
+let sb=null,sbUser=null,AU={open:false,email:'',pw:'',msg:'',busy:false,leave:false},rT=null;
 function sbScript(src){return new Promise(res=>{const e=document.createElement('script');e.src=src;e.onload=()=>res(!!window.supabase);e.onerror=()=>res(false);document.head.appendChild(e)})}
 async function sbLoad(){if(window.supabase)return true;if(NATIVE&&await sbScript('supabase.js'))return true;return sbScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2')}
 /* 폰 앱: 로그인은 폰의 기본 브라우저에서 하고 kr.bef.babyproject://login 주소로 앱에 돌아온다 */
@@ -738,6 +738,18 @@ function pushRemote(){
   if(!sb||!sbUser||S.demo)return;
   clearTimeout(rT);rT=setTimeout(async()=>{try{await sb.from('bef_state').upsert({user_id:sbUser.id,data:S,updated_at:new Date().toISOString()})}catch(e){}},800);
 }
+const PRIV=(NATIVE?WEBHOME:'')+'privacy.html';
+async function leaveDo(){
+  if(!sb||!sbUser||AU.busy)return;
+  AU.busy=true;AU.msg='';render();
+  try{
+    const r=await sb.functions.invoke('delete-account',{method:'POST'});
+    AU.busy=false;
+    if(r.error||!(r.data&&r.data.ok)){AU.msg='탈퇴를 마치지 못했어요. 잠시 뒤에 다시 해 주세요.';return render()}
+    try{clearTimeout(rT);await sb.auth.signOut({scope:'local'})}catch(e){}
+    sbUser=null;render();toast('탈퇴했어요. 계정과 서버에 저장된 기록을 지웠습니다.');
+  }catch(e){AU.busy=false;AU.msg='연결이 원활하지 않아요. 잠시 뒤에 다시 해 주세요.';render()}
+}
 const AERR={'Invalid login credentials':'이메일이나 비밀번호가 맞지 않아요.','Email not confirmed':'메일함에서 인증 메일의 버튼을 먼저 눌러 주세요.','User already registered':'이미 가입한 이메일이에요. 로그인해 주세요.'};
 async function authDo(kind){
   if(!sb){AU.msg='로그인은 폰 앱이나 웹 주소에서 할 수 있어요. 이 미리보기 화면에서는 동작하지 않습니다.';return render()}
@@ -758,13 +770,14 @@ async function authDo(kind){
   }catch(e){AU.busy=false;AU.msg='연결이 원활하지 않아요. 잠시 뒤에 다시 해 주세요.';render()}
 }
 function authCard(){
-  if(sbUser)return'<section class="sec"><h2>로그인</h2><div class="card"><div class="kv"><span>계정</span><span>'+esc(sbUser.email||(((sbUser.app_metadata||{}).provider||'')==='kakao'?'카카오 계정':'네이버 계정'))+'</span></div><div class="fine" style="margin-top:8px">다른 기기에서 로그인해도 같은 내용이 보여요.</div><div class="row"><button class="btn sm" data-a="auth" data-v="out">로그아웃</button></div></div></section>';
+  if(sbUser)return'<section class="sec"><h2>로그인</h2><div class="card"><div class="kv"><span>계정</span><span>'+esc(sbUser.email||(((sbUser.app_metadata||{}).provider||'')==='kakao'?'카카오 계정':'네이버 계정'))+'</span></div><div class="fine" style="margin-top:8px">다른 기기에서 로그인해도 같은 내용이 보여요.</div><div class="row"><button class="btn sm" data-a="auth" data-v="out">로그아웃</button><button class="btn sm" data-a="auth" data-v="leave"'+(AU.busy?' disabled':'')+'>'+(AU.leave?'정말 탈퇴할까요? 한 번 더 누르면 계정이 지워져요':'회원 탈퇴')+'</button></div>'+(AU.msg?'<div class="fine" style="margin-top:10px;color:var(--text)">'+esc(AU.msg)+'</div>':'')+'<div class="fine" style="margin-top:10px">탈퇴하면 계정과 서버에 저장된 기록이 지워지고 되돌릴 수 없어요. <a href="'+PRIV+'" target="_blank" rel="noopener">개인정보 처리방침</a></div></div></section>';
   let h='<section class="sec"><h2>로그인</h2><div class="card"><div class="k1">로그인하면 폰을 바꿔도 기록이 그대로 남아요</div>';
   h+='<div class="row"><button class="btn wide kko" data-a="auth" data-v="kakao">카카오로 시작하기</button></div>';
   h+='<div class="row"><button class="btn wide nvr" data-a="auth" data-v="naver">네이버로 시작하기</button></div>';
   if(!AU.open)h+='<div class="row"><button class="btn wide" data-a="auth" data-v="open">이메일로 시작하기</button></div>';
   else h+='<div class="fld" style="margin-top:12px"><span class="lab">이메일</span><input type="email" inputmode="email" autocomplete="email" data-au="email" value="'+esc(AU.email)+'" placeholder="name@example.com"></div><div class="fld"><span class="lab">비밀번호 (8자 이상)</span><input type="password" autocomplete="current-password" data-au="pw" value="'+esc(AU.pw)+'"></div><div class="row"><button class="btn pri" data-a="auth" data-v="in"'+(AU.busy?' disabled':'')+'>로그인</button><button class="btn" data-a="auth" data-v="join"'+(AU.busy?' disabled':'')+'>처음이에요, 가입하기</button></div>';
   if(AU.msg)h+='<div class="fine" style="margin-top:10px;color:var(--text)">'+esc(AU.msg)+'</div>';
+  h+='<div class="fine" style="margin-top:10px">로그인하면 내 정보와 기록이 서버에 저장돼요. 자세한 내용은 <a href="'+PRIV+'" target="_blank" rel="noopener">개인정보 처리방침</a>에 있어요.</div>';
   if(!HOSTED)h+='<div class="fine" style="margin-top:10px">이 미리보기 화면에서는 로그인이 동작하지 않아요. 폰 앱과 웹 주소에서 됩니다.</div>';
   return h+'</div></section>';
 }
@@ -1550,7 +1563,7 @@ function vFamily(c){
    +'<div class="fine" style="margin-top:6px">비어 있는 항목은 "아니오"로 치지 않아요. 필요한 순간에만 여쭤봅니다. 주민등록번호와 상세 주소는 받지 않습니다.</div></section>';
   h+='<section class="sec"><h2>할 일 나누기</h2><div class="card"><div class="kv"><span>엄마 담당</span><span>'+cnt.mom+'개</span></div><div class="kv"><span>아빠 담당</span><span>'+cnt.dad+'개</span></div><div class="kv"><span>함께</span><span>'+cnt.both+'개</span></div><div class="row"><button class="btn sm" data-a="tab" data-v="todo">담당 바꾸러 가기</button><button class="btn sm" data-a="share">할 일 목록 복사</button></div><div class="fine" style="margin-top:8px">배우자가 각자 휴대폰에서 같은 목록을 보는 기능은 회원 계정이 필요해서 다음 단계에서 붙입니다. 지금은 목록을 복사해 메신저로 보낼 수 있어요.</div></div></section>';
   h+='<section class="sec"><h2>관심 분야</h2><div class="card"><span class="k">항상 챙겨드리는 것 (끌 수 없어요)</span><div class="tm">'+FIXED.map(f=>'<span class="pill">'+f+'</span>').join('')+'</div><span class="k" style="margin-top:12px">골라서 보는 것</span><div class="row" style="margin-top:6px">'+CATS.filter(x=>GUIDE.some(g=>g.cat===x[0])).map(x=>'<button class="btn sm'+(S.interests.includes(x[0])?' on':'')+'" data-a="int" data-v="'+x[0]+'" aria-pressed="'+S.interests.includes(x[0])+'">'+x[1]+'</button>').join('')+'</div></div></section>';
-  h+='<section class="sec"><h2>저장과 초기화</h2><div class="card"><div class="why" style="margin-top:0">'+(cloudOn?'내 계정에 저장돼요. 나만 볼 수 있습니다.':'이 기기에 저장돼요.')+'</div><div class="row"><button class="btn sm" data-a="reset">'+(U.arm?'정말 지울까요? 한 번 더 누르면 지워져요':'모든 기록 지우기')+'</button></div></div></section>';
+  h+='<section class="sec"><h2>저장과 초기화</h2><div class="card"><div class="why" style="margin-top:0">'+((cloudOn||sbUser)?'내 계정에 저장돼요. 나만 볼 수 있습니다.':'이 기기에 저장돼요.')+'</div><div class="row"><button class="btn sm" data-a="reset">'+(U.arm?'정말 지울까요? 한 번 더 누르면 지워져요':'모든 기록 지우기')+'</button></div></div></section>';
   h+='<div class="fine" style="padding:0 6px">베프는 정부 기관이 만든 앱이 아니며 정부를 대표하지 않습니다. 지원 제도 정보는 보건복지부, 고용노동부, 정부24, 복지로, 질병관리청, 식품의약품안전처, 정부 육아포털 아이사랑의 공개 자료를 바탕으로 정리했고, 항목마다 출처를 표시합니다. 건강 정보는 진료를 대신하지 않습니다.</div>';
   return h;
 }
@@ -1594,13 +1607,14 @@ document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,id=b.dataset.id,v=b.dataset.v,c=ctx();
   if(a!=='reset')U.arm=false;
+  if(!(a==='auth'&&v==='leave'))AU.leave=false;
   if(a==='tab')return go(v);
   if(a==='todof'){U.todoF=v;return render()}
   if(a==='open'){U.open[id]=!U.open[id];return render()}
   if(a==='gotask'){U.tab='todo';U.todoF=(function(){const c=ctx(),k=tasksFor(c).find(x=>x.id===id);return k&&tstat(k,c)==='soon'?'soon':'now'})();U.open[id]=true;U._jump=true;try{history.replaceState(null,'','#todo')}catch(e){}return render()}
   if(a==='gcat'){U.gcat=v;U.q='';U.gall=false;return render()}
   if(a==='gall'){U.gall=true;return render()}
-  if(a==='auth'){if(v==='open'){AU.open=true;AU.msg='';return render()}return authDo(v)}
+  if(a==='auth'){if(v==='open'){AU.open=true;AU.msg='';return render()}if(v==='leave'){if(!AU.leave){AU.leave=true;return render()}AU.leave=false;return leaveDo()}return authDo(v)}
   if(a==='goguide'){U.tab='guide';U.gcat='';U.q='';U.gall=true;U.open[b.dataset.id]=true;U._jump=true;render();const el=document.querySelector('#main [data-id="'+b.dataset.id+'"]');if(el&&el.scrollIntoView)el.scrollIntoView({block:'start'});return}
   if(a==='btog'){U[v]=!U[v];return render()}
   if(a==='bloc'){U.bloc+=100;return render()}
@@ -1631,7 +1645,7 @@ document.addEventListener('click',ev=>{
   if(a==='bprog'){const r=S.ben[id]=S.ben[id]||{};r.st=r.st===v?'':v;return S.demo?render():commit()}
   if(a==='int'){const i=S.interests.indexOf(v);if(i>=0)S.interests.splice(i,1);else S.interests.push(v);return S.demo?render():commit()}
   if(a==='share'){const txt=shareText(c);const done=()=>toast('복사했어요. 메신저에 붙여넣어 보내세요.');try{navigator.clipboard.writeText(txt).then(done,()=>toast('복사가 막혀 있어요. 할 일 탭에서 직접 확인해 주세요.'))}catch(e){toast('복사가 막혀 있어요. 할 일 탭에서 직접 확인해 주세요.')}return}
-  if(a==='reset'){if(!U.arm){U.arm=true;return render()}U.arm=false;S=fresh();try{localStorage.removeItem(KEY)}catch(e){}if(cloudRef&&cloudOn){try{cloudRef.set({json:'',updatedAt:Date.now()})}catch(e){}}U.open={};render();toast('모든 기록을 지웠어요.');return}
+  if(a==='reset'){if(!U.arm){U.arm=true;return render()}U.arm=false;S=fresh();try{localStorage.removeItem(KEY)}catch(e){}if(cloudRef&&cloudOn){try{cloudRef.set({json:'',updatedAt:Date.now()})}catch(e){}}if(sb&&sbUser){try{clearTimeout(rT);sb.from('bef_state').delete().eq('user_id',sbUser.id).then(()=>{},()=>{})}catch(e){}}U.open={};render();toast('모든 기록을 지웠어요.');return}
 });
 document.addEventListener('input',ev=>{
   const t=ev.target;
