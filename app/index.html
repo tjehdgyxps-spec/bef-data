@@ -699,8 +699,8 @@ function commit(){S.updatedAt=Date.now();saveLocal();pushCloud();pushRemote();re
 
 /* ───────── 회원 로그인(Supabase). 웹 주소나 폰 앱에서만 동작하고, 미리보기 화면에서는 꺼져 있다 ───────── */
 const SB={url:'https://vadkogdmnecwdrfskyhj.supabase.co',key:'sb_publishable_cwviD_zW8snnYwrNRP0Rdg_jAFDvKUo'};
-const HOSTED=!window.claude&&/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname);
 const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+const HOSTED=NATIVE||(!window.claude&&/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname));
 const APPBACK='kr.bef.babyproject://login',WEBHOME='https://dlnet.kr/bef-data/app/';
 let sb=null,sbUser=null,AU={open:false,email:'',pw:'',msg:'',busy:false,leave:false},rT=null;
 function sbScript(src){return new Promise(res=>{const e=document.createElement('script');e.src=src;e.onload=()=>res(!!window.supabase);e.onerror=()=>res(false);document.head.appendChild(e)})}
